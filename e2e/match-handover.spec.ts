@@ -74,33 +74,33 @@ test('a signed-in owner moves a live match to a new phone; the old phone locks a
   await expect(a.getByText('Scorer mode', { exact: true })).toBeVisible();
   await scoreRaid(a, 'Raider 1', 'Warrior 1');
   await scoreRaid(a, 'Warrior 2', 'Raider 2');
-  // The server got raid 1 only.
+  // The server got raid 1 only (its two taps).
   const saved = await idb<{ match: Record<string, unknown> & { id: string; initialState: unknown }; events: { id: string; baseVersion: number; rulesetVersion: string; createdAt: string; intent: unknown; after: { scores: number[] } }[] }>(a, `${IDB_HELPERS}
     const match = (await req(store('matches').getAll()))[0];
     const events = (await req(store('events').getAll())).sort((x, y) => x.sequence - y.sequence);
     return { match, events };`);
-  expect(saved.events).toHaveLength(2);
+  expect(saved.events).toHaveLength(4); // each raid is two taps: start, then result
   const matchId = saved.match.id;
   await idb(a, `${IDB_HELPERS}
     const tx = db.transaction(['matches', 'events'], 'readwrite');
     const match = await req(tx.objectStore('matches').get(input.id));
-    await req(tx.objectStore('matches').put({ ...match, localAccountId: input.account, serverAccountId: input.account, serverVersion: 1, syncError: '' }));
+    await req(tx.objectStore('matches').put({ ...match, localAccountId: input.account, serverAccountId: input.account, serverVersion: 2, syncError: '' }));
     for (const event of await req(tx.objectStore('events').getAll()))
-      await req(tx.objectStore('events').put({ ...event, syncStatus: event.sequence === 1 ? 'SYNCED' : 'PENDING' }));`, { id: matchId, account: ACCOUNT });
+      await req(tx.objectStore('events').put({ ...event, syncStatus: event.sequence <= 2 ? 'SYNCED' : 'PENDING' }));`, { id: matchId, account: ACCOUNT });
   await signIn(a);
 
   // Phone B: same account, a different phone, nothing saved on it.
   const phoneB = await browser.newContext({ viewport: phoneSize });
   const b = await phoneB.newPage();
   await quietApi(b);
-  const first = saved.events[0];
+  const uploaded = saved.events.slice(0, 2);
   const takeover = {
     matchId,
     rulesetVersion: saved.match.rulesetVersion,
-    version: 1,
+    version: 2,
     setup: saved.match.initialState,
-    state: first.after,
-    events: [{ id: first.id, baseVersion: 0, rulesetVersion: first.rulesetVersion, occurredAt: Date.parse(first.createdAt), intent: first.intent }],
+    state: uploaded[1].after,
+    events: uploaded.map((e) => ({ id: e.id, baseVersion: e.baseVersion, rulesetVersion: e.rulesetVersion, occurredAt: Date.parse(e.createdAt), intent: e.intent })),
     practice: false,
     createdAt: Date.parse(String(saved.match.createdAt)),
     fixture: null,
@@ -150,8 +150,8 @@ test('a signed-in owner moves a live match to a new phone; the old phone locks a
   await a.reload();
   await a.locator('.home-resume').first().click();
   await expect(a.getByRole('heading', { name: 'This match moved to another phone' })).toBeVisible({ timeout: 20_000 });
-  await expect(a.getByText('1 tap from this phone was not added')).toBeVisible();
-  await expect(a.locator('.handover-taps li')).toHaveCount(1);
+  await expect(a.getByText('2 taps from this phone were not added')).toBeVisible();
+  await expect(a.locator('.handover-taps li')).toHaveCount(2);
   await shot(a, '5-old-phone-locked');
   await phoneA.close();
   await phoneB.close();

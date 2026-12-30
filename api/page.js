@@ -24,6 +24,7 @@ export const FAQ = [
   ['How do I run a tournament?', 'Open Tournaments → My tournaments and tap Host your own tournament. Add teams, schedule fixtures, then score each fixture. Standings update automatically.'],
   ['How does a team join someone else’s tournament?', 'Open the tournament from Explore and use "Play in this tournament" to send a request with your saved squad. The organizer approves or rejects it, and you get a notification either way.'],
   ['Why does my name look different in some matches?', 'The name you set on your profile replaces the name a team typed for you in every match linked to your verified number. You can change your profile name once every 30 days.'],
+  ['How do I delete my account?', 'Go to raidzon.com/delete-account, or in the app open Profile → Delete my account. We send a code to your phone to confirm it’s you. Your phone number and personal details are removed; match scores stay so tournament tables remain correct.'],
 ];
 const STATIC_PAGES = {
   help: {
@@ -40,7 +41,7 @@ const STATIC_PAGES = {
     title: 'Privacy policy · RaidzOn',
     description: 'What data RaidzOn collects to score kabaddi matches, run tournaments and keep player stats, and how it is used.',
     heading: 'Your data, plainly explained',
-    body: '<p>RaidzOn collects only what it needs to score matches, run tournaments and keep player statistics: your phone number to sign in, the names and match data that scorers enter, and basic technical logs. Phone numbers are never shown on public scorecards or live links. We do not sell your information and we do not show ads. Email support@raidzon.com to access, correct or delete your information.</p>',
+    body: `<p>RaidzOn collects only what it needs to score matches, run tournaments and keep player statistics: your phone number to sign in, the names and match data that scorers enter, and basic technical logs. Phone numbers are never shown on public scorecards or live links. We do not sell your information and we do not show ads. You can delete your account at any time at ${link('/delete-account', 'raidzon.com/delete-account')} or in the app (Profile → Delete my account). Email support@raidzon.com to access or correct your information.</p>`,
     jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy policy · RaidzOn', url: 'https://raidzon.com/privacy' },
   },
 };
@@ -69,7 +70,9 @@ function matchPage(url, { teamA, teamB, scoreA, scoreB, status, tournamentId, st
 }
 
 function tournamentPage(url, { tournament, teams = [], fixtures = [], standings = [] }) {
-  const { name, venue, startsOn } = tournament;
+  const { name, startsOn, district } = tournament;
+  // Same text as venueText() in src/features/tournaments/data/places.ts.
+  const venue = district && !tournament.venue.toLowerCase().includes(district.toLowerCase()) ? `${tournament.venue}, ${district}` : tournament.venue;
   const teamName = (id) => teams.find((team) => team.id === id)?.name ?? 'TBC';
   const leader = standings[0];
   const description = `${name} kabaddi tournament at ${venue} from ${startsOn}: ${teams.length} teams, fixtures, live scores, results and points table${leader ? ` (${leader.teamName} top with ${leader.tablePoints} points)` : ''}.`;

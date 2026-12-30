@@ -3,7 +3,11 @@ import { api, type AccountSession } from '../data/auth-client';
 import { OPEN_NOTIFICATIONS } from '../../notifications/notification-client';
 import { ShareScorecard } from '../../scorecard/ShareScorecard';
 import { EditPlayerProfile } from './EditPlayerProfile';
+import { PlayedMatches } from './PlayedMatches';
+import { STATS_RULE } from '../data/played-matches';
 import { AdminReports, AdminStats } from './AdminReports';
+import { AdminProblems } from './AdminProblems';
+import { ReportProblem } from '../../support/ReportProblem';
 import { APP_RELEASE } from '../../legal/InfoPages';
 import { ContinueScoringHere } from '../../sync/MatchHandover';
 
@@ -121,8 +125,9 @@ export function AccountDashboard({
             </div>
           </div>
           {!profile && <p>When a team adds your verified number and that match syncs, your player stats will appear here.</p>}
-          <p className="field-note profile-stats-rule">Only completed matches count. Practice matches, and matches scored by someone who also played in them, don’t count.</p>
+          <p className="field-note profile-stats-rule">{STATS_RULE}</p>
         </section>
+        <PlayedMatches account={account} online={online} revision={revision} />
         <div className="profile-menu">
           <div className="profile-menu-row">
             <span className="profile-menu-icon" aria-hidden="true">✎</span>
@@ -133,6 +138,7 @@ export function AccountDashboard({
           <a className="profile-menu-row profile-menu-link" href="/help"><span className="profile-menu-icon" aria-hidden="true">?</span><div><strong>Help & Support</strong><small>How scoring works, FAQs and contact · {APP_RELEASE}</small></div><span className="profile-menu-chevron" aria-hidden="true">›</span></a>
           <a className="profile-menu-row profile-menu-link" href="/privacy"><span className="profile-menu-icon" aria-hidden="true">⛉</span><div><strong>Privacy policy</strong><small>What we collect and how it is used</small></div><span className="profile-menu-chevron" aria-hidden="true">›</span></a>
         </div>
+        <ReportProblem page="Profile" />
         {data.recentMatches.some((match) => match.scoringElsewhere) && (
           <section className="handover-list" aria-label="Live on another phone">
             <h3>Live on another phone</h3>
@@ -162,12 +168,13 @@ export function AccountDashboard({
           {data.recentMatches.length ? <ul>{data.recentMatches.map((match) => <li key={match.id}>
             <strong>{match.teamA} {match.scoreA}–{match.scoreB} {match.teamB}</strong>
             <small>{match.status === 'COMPLETED' ? 'Completed' : 'In progress'} · {new Date(match.updatedAt).toLocaleString()}{match.practice ? ' · Practice, not counted in stats' : ''}</small>
-            {match.removed ? <small className="match-removed-note">Removed by RaidzOn after a report. It no longer counts and can’t be shared.</small> : <ShareScorecard matchId={match.id} token={account.token} online={online} />}
+            {match.removed ? <><small className="match-removed-note">Removed by RaidzOn after a report. It no longer counts and can’t be shared.</small><ReportProblem match={{ id: match.id, title: `${match.teamA} ${match.scoreA}–${match.scoreB} ${match.teamB}` }} page="Profile" /></> : <ShareScorecard matchId={match.id} token={account.token} online={online} />}
           </li>)}</ul> : <p>Your synced matches will appear here.</p>}
           {data.ownedMatchCount > 20 && <p>Showing your 20 most recently updated matches.</p>}
         </details>
         {data.admin && <AdminStats account={account} online={online} />}
         {data.admin && <AdminReports account={account} online={online} />}
+        {data.admin && <AdminProblems account={account} online={online} />}
       </>}
       {!online && (
         <p>
