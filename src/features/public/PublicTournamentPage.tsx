@@ -6,6 +6,7 @@ import { BracketView, GroupTables, StagedFixtures } from '../tournaments/FormatV
 import { FORMAT_LABELS, sideName } from '../tournaments/data/format-types';
 import type { PublicTournamentDetail } from '../tournaments/TournamentExplorer';
 import { TournamentPosterButton, tournamentLink } from '../posters/PosterShareButton';
+import { venueText } from '../tournaments/data/places';
 import { PresentedBy, SponsorStrip } from '../tournaments/SponsorViews';
 
 /** Signed-out tournament page at /tournaments/:id: overview, points table, fixtures and results, bracket, leaders, teams. */
@@ -19,7 +20,8 @@ export function PublicTournamentPage({ tournamentId }: { tournamentId: string })
         if (!active) return;
         setDetail(result);
         setMessage('');
-        const { name, venue, startsOn } = result.tournament;
+        const { name, startsOn } = result.tournament;
+        const venue = venueText(result.tournament);
         const leader = result.standings[0];
         setPageMeta(
           `${name} · Kabaddi points table, fixtures & results · RaidzOn`,
@@ -45,7 +47,7 @@ export function PublicTournamentPage({ tournamentId }: { tournamentId: string })
           <p className="eyebrow">KABADDI TOURNAMENT{detail.format ? ` · ${FORMAT_LABELS[detail.format.type].toUpperCase()}` : ''}</p>
           <h1>{detail.tournament.name}</h1>
           <PresentedBy sponsors={detail.sponsors ?? []} />
-          <p>{detail.tournament.venue} · {detail.tournament.startsOn} · {detail.teams.length} teams</p>
+          <p>{venueText(detail.tournament)} · {detail.tournament.startsOn} · {detail.teams.length} teams</p>
         </section>
         <SponsorStrip sponsors={detail.sponsors ?? []} />
         {detail.championId && <div className="champion-banner"><span aria-hidden="true">🏆</span><div><small>CHAMPIONS</small><strong>{teamName(detail.championId)}</strong></div></div>}

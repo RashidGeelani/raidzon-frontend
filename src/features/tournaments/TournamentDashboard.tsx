@@ -14,6 +14,9 @@ import { FormatSetup } from './FormatSetup';
 import { BracketView, GroupTables, StagedFixtures } from './FormatViews';
 import { TournamentPosterButton, tournamentLink } from '../posters/PosterShareButton';
 import { SponsorSettings } from './SponsorViews';
+import { PlaceFields, placeFrom, usePlaces } from './PlaceFields';
+import { venueText } from './data/places';
+import { EditTournamentDetails, FinishTournament, RemoveTeam } from './OrganizerActions';
 import { FORMAT_LABELS, isKnockout, sideName, type FormatFixture, type FormatStanding, type TournamentFormat, type TournamentGroup } from './data/format-types';
 
 /** Today's date on this phone (YYYY-MM-DD), so a tournament starting today is active after midnight local time. */
@@ -29,6 +32,8 @@ interface Tournament {
   startsOn: string;
   halfMinutes: number;
   raidSeconds: number;
+  state?: string | null;
+  district?: string | null;
 }
 interface Team {
   id: string;
@@ -48,6 +53,8 @@ interface Detail {
   format?: TournamentFormat;
   groups?: TournamentGroup[];
   championId?: string | null;
+  /** Set once the organizer finished the tournament; it is read-only after that. */
+  finishedAt?: string | null;
 }
 type TournamentFilter = 'ACTIVE' | 'UPCOMING' | 'COMPLETED';
 type TournamentSummary = { teams: number; matches: number; status: TournamentFilter };
@@ -80,6 +87,7 @@ export function TournamentDashboard({
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const places = usePlaces(online);
   const working = useRef(false);
   const requests = useRef(new Map<string, string>());
   useEffect(() => {
@@ -201,7 +209,7 @@ export function TournamentDashboard({
             const summary = summaries[item.id];
             return <button type="button" className="tournament-list-card" key={item.id} onClick={() => { setSelected(item.id); setDetail(null); setDetailTab('overview'); setMessage(''); }}>
               <span className="tournament-card-top"><strong>{item.name}</strong><em>{summary?.status ?? filter}</em></span>
-              <span className="tournament-card-venue">⌖ {item.venue}</span>
+              <span className="tournament-card-venue">⌖ {venueText(item)}</span>
               <span className="tournament-card-date">{item.startsOn}</span>
               <span className="tournament-card-counts"><b>{summary?.teams ?? '—'}</b> Teams <b>{summary?.matches ?? '—'}</b> Matches</span>
             </button>;
@@ -231,6 +239,7 @@ export function TournamentDashboard({
               startsOn: data.get('date'),
               halfMinutes: Number(data.get('half')),
               raidSeconds: RAID_SECONDS,
+              ...(places ? placeFrom(data) : {}),
             });
           }}
         >
@@ -243,6 +252,7 @@ export function TournamentDashboard({
               Venue
               <input name="venue" required maxLength={160} />
             </label>
+            {places && <PlaceFields options={places} />}
             <label>
               Start date
               <input name="date" required type="date" />
@@ -252,7 +262,7 @@ export function TournamentDashboard({
               <input name="half" required type="number" min={1} max={60} defaultValue={20} />
             </label>
             <p className="field-note">Raids are the standard {RAID_SECONDS} seconds.</p>
-            <button>Create tournament</button>
+            <button className="primary">Create tournament</button>
           </fieldset>
         </form>
       </details>}
@@ -278,8 +288,8 @@ export function TournamentDashboard({
         <div key={selected} className="tournament-detail">
           <header className="tournament-detail-header">
             <button type="button" className="tournament-back" aria-label="Back to tournaments" onClick={() => { setSelected(''); setDetail(null); }}>←</button>
-            <div><h2>{detail.tournament.name}</h2><p>⌖ {detail.tournament.venue}</p></div>
-            <span className="tournament-detail-status">{summaries[selected]?.status ?? 'ACTIVE'}</span>
+            <div><h2>{detail.tournament.name}</h2><p>⌖ {venueText(detail.tournament)}</p></div>
+            <span className="tournament-detail-status">{detail.finishedAt ? 'FINISHED' : summaries[selected]?.status ?? 'ACTIVE'}</span>
           </header>
           <div className="tournament-detail-stats">
             <div><strong>{detail.teams.length}</strong><span>Teams</span></div>
@@ -299,14 +309,31 @@ export function TournamentDashboard({
           {detailTab === 'overview' && <div className="tournament-overview">
             <div className="tournament-info-card"><small>TOURNAMENT INFO</small><dl>
               <div><dt>Venue</dt><dd>{detail.tournament.venue}</dd></div>
+              {detail.tournament.state && <div><dt>Place</dt><dd>{[detail.tournament.district, detail.tournament.state].filter(Boolean).join(', ')}</dd></div>}
               <div><dt>Start date</dt><dd>{detail.tournament.startsOn}</dd></div>
               <div><dt>Half duration</dt><dd>{detail.tournament.halfMinutes} minutes</dd></div>
               <div><dt>Raid duration</dt><dd>{detail.tournament.raidSeconds} seconds</dd></div>
               <div><dt>Format</dt><dd>{FORMAT_LABELS[detail.format?.type ?? 'LEAGUE']}{detail.format?.type === 'GROUPS_KNOCKOUT' ? ` · ${detail.format.groupCount} group${detail.format.groupCount === 1 ? '' : 's'}, top ${detail.format.advancePerGroup} go through` : ''}{detail.format?.thirdPlace ? ' · third-place match' : ''}</dd></div>
-            </dl></div>
+            </dl>
+              <EditTournamentDetails
+                tournament={detail.tournament}
+                played={detail.fixtures.some((fixture) => !!fixture.matchId)}
+                busy={busy}
+                online={online}
+                finished={!!detail.finishedAt}
+                onSave={(body) => save(`/tournaments/${selected}/details`, body, false)}
+              />
+            </div>
             {detail.championId && <div className="champion-banner"><span aria-hidden="true">🏆</span><div><small>CHAMPIONS</small><strong>{teamName(detail.championId)}</strong></div></div>}
             <div className="tournament-info-card"><small>NEXT STEP</small><p>{!detail.teams.length ? 'Add teams and their rosters.' : !detail.fixtures.length ? 'Choose the format and generate fixtures in the Format tab.' : 'Prepare and score fixtures from Matches. Prepared matches can be scored offline.'}</p>
               {detail.teams.length > 1 && !detail.fixtures.length && <button type="button" className="secondary" onClick={() => setDetailTab('format')}>Set up format →</button>}</div>
+            <FinishTournament
+              fixtures={detail.fixtures}
+              finishedAt={detail.finishedAt}
+              busy={busy}
+              online={online}
+              onFinish={() => void save(`/tournaments/${selected}/finish`, {}, false)}
+            />
           </div>}
           {detailTab === 'teams' && <div className="tournament-tab-content">
           {!editingTeam && <>
@@ -383,6 +410,20 @@ export function TournamentDashboard({
                 )
               }
               onSync={team.teamId ? () => void save(`/tournaments/${selected}/teams/${team.id}/sync`, {}, false) : undefined}
+            />
+          ))}
+          {detail.teams.filter((team) => team.id === editingTeam).map((team) => (
+            <RemoveTeam<Detail>
+              key={`remove-${team.id}`}
+              account={account}
+              tournamentId={selected}
+              team={team}
+              fixtures={detail.fixtures}
+              generated={!!detail.format?.generated}
+              finished={!!detail.finishedAt}
+              busy={busy}
+              online={online}
+              onRemoved={(next, note) => { setDetail(next); setEditingTeam(null); setMessage(note); setRevision((value) => value + 1); }}
             />
           ))}
           </div>}

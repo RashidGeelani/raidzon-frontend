@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["APPLE_TEAM_ID_PLACEHOLDER.com.raidzon.app"],
+        "components": [
+          { "/": "/watch/*", "comment": "Live match" },
+          { "/": "/tournaments/*", "comment": "Tournament" },
+          { "/": "/players/*", "comment": "Player" },
+          { "/": "/m/*", "comment": "Poster short link" }
+        ]
+      }
+    ]
+  }
+}

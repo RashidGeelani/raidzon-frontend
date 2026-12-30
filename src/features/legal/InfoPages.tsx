@@ -1,15 +1,11 @@
 import type { ReactNode } from 'react';
+import { ReportProblem } from '../support/ReportProblem';
+import { APP_RELEASE, SUPPORT_EMAIL } from './app-info';
 
-/** Contact address shown on Help and Privacy. Set VITE_SUPPORT_EMAIL at build time. */
-export const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined)?.trim() || 'support@raidzon.com';
-const UPDATED = '2 October 2026';
+export { APP_RELEASE, SUPPORT_EMAIL };
+const UPDATED = '28 December 2026';
 
-declare const __APP_VERSION__: string;
-declare const __BUILD_DATE__: string;
-/** Release shown to users, e.g. "Version 0.1.0 · 2026-10-19". Set in vite.config.ts. */
-export const APP_RELEASE = `Version ${__APP_VERSION__} · ${__BUILD_DATE__}`;
-
-function InfoLayout({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro: string; children: ReactNode }) {
+export function InfoLayout({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro: string; children: ReactNode }) {
   return (
     <main className="info-page">
       <header className="info-page-header">
@@ -42,6 +38,7 @@ const FAQ: [string, ReactNode][] = [
   ['How do I run a tournament?', <>Open <strong>Tournaments → My tournaments</strong> and tap <strong>Host your own tournament</strong>. Add teams, schedule fixtures, then score each fixture. Standings update automatically.</>],
   ['How does a team join someone else’s tournament?', 'Open the tournament from Explore and use "Play in this tournament" to send a request with your saved squad. The organizer approves or rejects it, and you get a notification either way.'],
   ['Why does my name look different in some matches?', 'The name you set on your profile replaces the name a team typed for you in every match linked to your verified number. You can change your profile name once every 30 days.'],
+  ['How do I delete my account?', <>Go to <a href="/delete-account">raidzon.com/delete-account</a>, or in the app open <strong>Profile → Delete my account</strong>. We send a code to your phone to confirm it’s you. Your phone number and personal details are removed; match scores stay so tournament tables remain correct.</>],
 ];
 
 export function HelpPage() {
@@ -64,6 +61,7 @@ export function HelpPage() {
       <section className="info-section">
         <h2>Report a scoring problem</h2>
         <p>Tell us the match, the teams and roughly when it happened. If you can, add a screenshot of the scoring screen. Your scores stay on your phone until they upload, so nothing is lost while we look into it.</p>
+        <ReportProblem page="/help" className="primary" />
       </section>
     </InfoLayout>
   );
@@ -76,16 +74,18 @@ const POLICY: [string, ReactNode][] = [
     <li><strong>Names</strong> — your player name, and the names of teams, players, tournaments and venues that you or other organizers enter.</li>
     <li><strong>Match data</strong> — raids, scores, substitutions and other events recorded by scorers.</li>
     <li><strong>Messages</strong> — the optional note sent with a request to join a tournament.</li>
+    <li><strong>Problem reports</strong> — what you write when you report a problem, the match you choose to attach, and the app version, page and browser type shown on the form.</li>
   </ul>],
   ['Information collected automatically', <ul>
     <li>A random device identifier and sign-in session, so only the scoring phone can change a match.</li>
     <li>Basic technical logs (such as time of request and errors) kept to run and secure the service.</li>
     <li>Data stored on your phone (matches, saved squads) so the app works offline. It stays on your device until it uploads or you clear the app’s data.</li>
+    <li><strong>Notification token</strong> — if you turn on Phone notifications in the app, we store a token for your phone so we can send you team invites, when a match you play in starts, and full-time results. You can turn this off at any time in the app (Profile → Phone notifications) or in your phone’s settings, and signing out removes it.</li>
   </ul>],
   ['How we use it', <ul>
     <li>To sign you in, save and sync matches, run tournaments and calculate standings and player statistics.</li>
     <li>To show live and public scorecards that an organizer chooses to share.</li>
-    <li>To send in-app notifications about join requests and approvals.</li>
+    <li>To send notifications in the app and, if you allow it, on your phone: team invites, join requests and approvals, match start and full-time results.</li>
     <li>To keep the service secure and fix problems. We do not sell your information and we do not show ads.</li>
   </ul>],
   ['What other people can see', <ul>
@@ -93,9 +93,15 @@ const POLICY: [string, ReactNode][] = [
     <li>When a tournament organizer approves your team, they receive the squad’s player names and phone numbers so they can run the tournament.</li>
     <li>Team owners and managers see the phone numbers of players in their squad.</li>
   </ul>],
-  ['Service providers', 'We use trusted providers to run the app: hosting for the app and database, and an SMS provider to deliver sign-in codes. They process data only to provide those services to us.'],
-  ['How long we keep it', 'Match and tournament records are kept so statistics and standings stay accurate. Sign-in codes expire within minutes. You can ask us to delete your account and personal information at any time.'],
-  ['Your choices and rights', <>You can update your player name in your profile, stop sharing a scorecard, and sign out at any time. To access, correct or delete your information, or to raise a concern, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We’ll respond as required by applicable law, including India’s Digital Personal Data Protection Act, 2023.</>],
+  ['The raidzOn app (Android and iPhone)', 'The app works like the website. It keeps matches, saved squads and your settings (display theme, notifications, raid-timer sound) on your phone so you can score without signal, and uploads matches when you’re online. Your sign-in is kept in your phone’s secure storage. Signing out deletes saved squads from the phone; uninstalling the app deletes everything it stored on the phone. The app asks only for notification permission (if you turn notifications on). It does not use your location, camera, microphone, contacts or photos, and it has no ads or analytics.'],
+  ['Service providers', 'We use trusted providers to run raidzOn: hosting for the website, app server and database; MSG91 to deliver sign-in codes by SMS; and, for phone notifications, Expo’s push service together with Apple (APNs) and Google (Firebase Cloud Messaging). The website also uses Vercel Analytics and Speed Insights to count page visits and measure loading speed without cookies. They process data only to provide these services to us.'],
+  ['How long we keep it', 'Match and tournament records are kept so statistics and standings stay accurate. Sign-in codes expire within minutes. You can delete your account and personal information at any time (see below).'],
+  ['Deleting your account', <>
+    <p>You can delete your account at any time at <a href="/delete-account">raidzon.com/delete-account</a> or in the app (Profile → Delete my account). We’ll send a code to your phone to confirm it’s you.</p>
+    <p>We delete your phone number, sign-ins, notification settings, problem reports and pending invites, and your player profile becomes “Deleted player” with no public page. Match results stay so tournament standings remain correct, including player names as the scorer entered them in those matches. Teams you own pass to their longest-standing manager or coach (or are archived), and tournaments you organise are hidden from public lists. You can sign up again later with the same number, but you’ll start as a new account.</p>
+    <p>Can’t sign in any more? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with the phone number on your account and we’ll confirm it’s you before deleting it.</p>
+  </>],
+  ['Your choices and rights', <>You can update your player name in your profile, stop sharing a scorecard, sign out and <a href="/delete-account">delete your account</a> at any time. To access or correct your information, or to raise a concern, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We’ll respond as required by applicable law, including India’s Digital Personal Data Protection Act, 2023.</>],
   ['Children', 'raidzOn is meant for players, scorers and organizers. If a young player is added to a team, the organizer should have permission from a parent or guardian. Contact us to remove a child’s information.'],
   ['Security', 'Information is sent over encrypted connections and access is limited to the people who need it to run a match or tournament. No system is perfectly secure, so please keep your phone and sign-in codes private.'],
   ['Changes', 'We may update this policy as the app changes. The date at the top shows the latest version; important changes will be highlighted in the app.'],

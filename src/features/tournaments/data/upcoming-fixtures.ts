@@ -8,6 +8,9 @@ export interface TournamentListItem {
   startsOn: string;
   halfMinutes: number;
   raidSeconds: number;
+  /** Null when not set; missing from older servers. */
+  state?: string | null;
+  district?: string | null;
 }
 
 export interface TournamentFixtureDetail {

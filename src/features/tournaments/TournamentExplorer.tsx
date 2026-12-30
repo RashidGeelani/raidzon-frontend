@@ -8,6 +8,8 @@ import { MatchActions } from '../scorecard/MatchActions';
 import type { LocalMatch } from '../scoring/domain/match-types';
 import type { PreparedFixture } from './types';
 import type { TournamentListItem } from './data/upcoming-fixtures';
+import { DistrictFilter, usePlaces } from './PlaceFields';
+import { placeQuery, rememberPlace, rememberedPlace, samePlace, venueText, type Place } from './data/places';
 import { RequestToJoin } from './RequestToJoin';
 import type { Sponsor } from './sponsors';
 import type { Focus } from '../notifications/notification-client';
@@ -41,6 +43,16 @@ export function TournamentExplorer({ account, online, matches, onPrepareFixture,
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
+  const places = usePlaces(online);
+  const [chosen, setChosen] = useState(rememberedPlace);
+  // Filter only while the filter is on screen, so a remembered district never narrows the list with no way to clear it.
+  const place = chosen && places?.places.some((item) => samePlace(item, chosen)) ? chosen : null;
+  const placeKey = placeQuery(place);
+  function choosePlace(next: Place | null) {
+    const kept = next && { state: next.state, district: next.district };
+    setChosen(kept);
+    rememberPlace(kept);
+  }
   const [items, setItems] = useState<TournamentListItem[]>([]);
   const [explore, setExplore] = useState<ExploreResult>({ live: [], players: [] });
   const [joined, setJoined] = useState<string[]>([]);
@@ -62,16 +74,16 @@ export function TournamentExplorer({ account, online, matches, onPrepareFixture,
     let active = true;
     if (!online) { setMessage('Reconnect to browse tournaments.'); return; }
     setMessage('Loading tournaments…');
-    void api<TournamentListItem[]>(`/public/tournaments?search=${encodeURIComponent(query)}`)
+    void api<TournamentListItem[]>(`/public/tournaments?search=${encodeURIComponent(query)}${placeKey}`)
       .then((value) => { if (active) { setItems(value); setMessage(''); } })
       .catch(() => { if (active) setMessage('Could not load tournaments. Please try again.'); });
     // Live matches refresh every 30 s; the player list follows the search.
-    const loadExplore = () => api<ExploreResult>(`/public/explore?search=${encodeURIComponent(query)}`)
+    const loadExplore = () => api<ExploreResult>(`/public/explore?search=${encodeURIComponent(query)}${placeKey}`)
       .then((value) => { if (active) setExplore(value); }).catch(() => undefined);
     void loadExplore();
     const timer = setInterval(() => void loadExplore(), 30_000);
     return () => { active = false; clearInterval(timer); };
-  }, [query, online]);
+  }, [query, online, placeKey]);
   useEffect(() => {
     let active = true;
     setJoined([]);
@@ -120,9 +132,10 @@ export function TournamentExplorer({ account, online, matches, onPrepareFixture,
       {!detail ? <>
         <header className="list-screen-heading"><h2>Tournaments</h2><p>Find competitions, follow teams, and catch every score.</p></header>
         <form className="tournament-search" onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); }}>
-          <label><span className="sr-only">Search tournaments</span><input type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Tournament, venue, team or player" /></label>
+          <label><span className="sr-only">Search tournaments by name, venue, team or player</span><input type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Name, team or venue" /></label>
           <button type="submit" disabled={!online}>Search</button>
         </form>
+        {places && <DistrictFilter options={places} place={place} onChange={choosePlace} />}
         {explore.live.length > 0 && <section className="home-block" aria-label="Live now">
           <h2><i className="dot live" aria-hidden="true" /> Live now</h2>
           {explore.live.map((match) => <article className="home-match" key={match.matchId}>
@@ -142,11 +155,13 @@ export function TournamentExplorer({ account, online, matches, onPrepareFixture,
         {query && items.length > 0 && <h2 className="explore-results-title">Tournaments</h2>}
         <div className="tournament-list">{items.map((item) => <button className="tournament-list-card" key={item.id} disabled={!online || busy} onClick={() => void open(item.id)}>
           <span className="tournament-card-top"><strong>{item.name}</strong>{own.includes(item.id) ? <em>ORGANIZER</em> : joined.includes(item.id) && <em>JOINED</em>}</span>
-          <span className="tournament-card-venue">{item.venue}</span><span className="tournament-card-date">{item.startsOn}</span>
+          <span className="tournament-card-venue">{venueText(item)}</span><span className="tournament-card-date">{item.startsOn}</span>
         </button>)}</div>
-        {!message && items.length === 0 && <p className="list-empty">No tournaments found.</p>}
+        {!message && items.length === 0 && (place
+          ? <div className="list-empty"><p>No tournaments in {place.district}{query ? ` match “${query}”` : ' yet'}.</p><button type="button" className="secondary" onClick={() => choosePlace(null)}>Show all districts</button></div>
+          : <p className="list-empty">No tournaments found.</p>)}
       </> : <>
-        <header className="tournament-detail-header"><button className="tournament-back" onClick={() => setDetail(null)} aria-label="Back to tournament search">←</button><div><h2>{detail.tournament.name}</h2><p>{detail.tournament.venue} · {detail.tournament.startsOn}</p></div>
+        <header className="tournament-detail-header"><button className="tournament-back" onClick={() => setDetail(null)} aria-label="Back to tournament search">←</button><div><h2>{detail.tournament.name}</h2><p>{venueText(detail.tournament)} · {detail.tournament.startsOn}</p></div>
           {own.includes(detail.tournament.id)
             ? <button className="tournament-join-inline" onClick={() => { setCreating(false); setMine(true); setDetail(null); }}>Manage</button>
             : <button className={`tournament-join-inline ${joined.includes(detail.tournament.id) ? 'joined' : ''}`} disabled={busy || !online || joined.includes(detail.tournament.id)} onClick={() => void join(detail.tournament.id)}>{joined.includes(detail.tournament.id) ? '✓ Joined' : 'Join'}</button>}

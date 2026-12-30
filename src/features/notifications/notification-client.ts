@@ -7,7 +7,8 @@ export type NotificationKind =
   | 'JOIN_REQUEST_REJECTED'
   | 'MATCH_REMOVED'
   | 'TEAM_INVITE'
-  | 'TEAM_INVITE_DECLINED';
+  | 'TEAM_INVITE_DECLINED'
+  | 'PROBLEM_REPLY';
 export interface AppNotification {
   id: string;
   kind: NotificationKind;

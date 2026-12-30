@@ -18,9 +18,10 @@ const playerId = window.location.pathname.match(/^\/players\/([0-9a-f-]{36})\/?$
 const overlayId = window.location.pathname.match(/^\/overlay\/([0-9a-f-]{36})\/?$/i)?.[1];
 const shortCode = window.location.pathname.match(/^\/m\/([A-Za-z0-9]{4,6})\/?$/)?.[1];
 
-watchForNewVersion(page === '/privacy' || page === '/help' || !!watchId || !!shareId || !!tournamentId || !!playerId || !!overlayId || !!shortCode);
+watchForNewVersion(page === '/privacy' || page === '/help' || page === '/delete-account' || !!watchId || !!shareId || !!tournamentId || !!playerId || !!overlayId || !!shortCode);
 if (page === '/help') setPageMeta('Help & FAQ · RaidzOn kabaddi scoring app', 'How to score kabaddi matches, share live scores and run tournaments with RaidzOn. Answers to common questions and how to contact support.');
 if (page === '/privacy') setPageMeta('Privacy policy · RaidzOn', 'What data RaidzOn collects to score kabaddi matches, run tournaments and keep player stats, and how it is used.');
+if (page === '/delete-account') setPageMeta('Delete your account · RaidzOn', 'How to delete your RaidzOn account: what is removed, what stays, and how to confirm it is you.');
 
 // Stream overlay: transparent page for OBS / streaming apps, always the dark broadcast look, not for search engines.
 if (overlayId) {
@@ -45,6 +46,8 @@ if (shortCode) {
 // rendered once its code has arrived, so the server-filled summary in #root stays visible until then.
 const content: Promise<ReactNode> = overlayId
   ? import('./features/overlay/OverlayPage').then(({ OverlayPage }) => <OverlayPage matchId={overlayId} delayMs={overlayDelayMs(window.location.search)} />)
+  : page === '/delete-account'
+  ? import('./features/identity/components/DeleteAccountPage').then(({ DeleteAccountPage }) => <DeleteAccountPage />)
   : shortCode
   ? import('./features/public/ShortLinkPage').then(({ ShortLinkPage }) => <ShortLinkPage code={shortCode} />)
   : page === '/privacy' || page === '/help'

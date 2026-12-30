@@ -211,6 +211,7 @@ export function AccountSync({
           >
             Sign out
           </button>
+          {section === 'profile' && <a className="delete-account-link" href="/delete-account">Delete my account</a>}
         </div>
       ) : (
         <div className="signin-card">
